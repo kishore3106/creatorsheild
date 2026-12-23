@@ -1,0 +1,485 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads and writes unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringListBounded(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isNumberListBounded(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is number);
+    }
+
+    function isMapListBounded(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    // Validation blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'email', 'username', 'initials',
+          'avatarColor', 'walletAddress', 'connectedPlatforms',
+          'seeded', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'username', 'initials',
+          'avatarColor', 'walletAddress', 'connectedPlatforms',
+          'seeded', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && isStringBounded(data.fullName, 1, 120)
+        && isStringBounded(data.email, 3, 200)
+        && isStringBounded(data.username, 1, 80)
+        && isStringBounded(data.initials, 1, 6)
+        && isStringBounded(data.avatarColor, 1, 20)
+        && isStringBounded(data.walletAddress, 0, 64)
+        && isStringListBounded(data.connectedPlatforms, 10)
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmbeddedBlockchain(rec) {
+      return rec is map
+        && rec.keys().hasAll([
+          'id', 'videoId', 'registrationId', 'contentHash',
+          'walletAddress', 'contractAddress', 'transactionHash',
+          'blockNumber', 'network', 'status', 'isDemo', 'registeredAt'
+        ])
+        && rec.keys().hasOnly([
+          'id', 'videoId', 'registrationId', 'contentHash',
+          'walletAddress', 'contractAddress', 'transactionHash',
+          'blockNumber', 'network', 'status', 'isDemo', 'registeredAt'
+        ])
+        && isStringBounded(rec.id, 1, 128)
+        && isStringBounded(rec.videoId, 1, 128)
+        && isStringBounded(rec.registrationId, 1, 64)
+        && isStringBounded(rec.contentHash, 1, 66)
+        && isStringBounded(rec.walletAddress, 0, 64)
+        && isStringBounded(rec.contractAddress, 0, 64)
+        && isStringBounded(rec.transactionHash, 1, 66)
+        && rec.blockNumber is number
+        && isStringBounded(rec.network, 1, 80)
+        && rec.status in ['Confirmed', 'Pending', 'Simulated (Demo)']
+        && rec.isDemo is bool
+        && isStringBounded(rec.registeredAt, 1, 64);
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'ownerId', 'registrationId', 'title', 'description', 'category',
+          'publishingLinks', 'creatorName', 'originalFileUrl', 'thumbnailUrl',
+          'sha256Hash', 'durationSec', 'resolution', 'fileSizeBytes',
+          'registrationStatus', 'monitoringEnabled', 'isDemo',
+          'perceptualHashes', 'audioFingerprint', 'frameTimestamps',
+          'blockchainRecord', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'registrationId', 'title', 'description', 'category',
+          'publishingLinks', 'creatorName', 'originalFileUrl', 'thumbnailUrl',
+          'sha256Hash', 'durationSec', 'resolution', 'fileSizeBytes',
+          'registrationStatus', 'monitoringEnabled', 'isDemo',
+          'perceptualHashes', 'audioFingerprint', 'frameTimestamps',
+          'blockchainRecord', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isStringBounded(data.registrationId, 1, 64)
+        && isStringBounded(data.title, 1, 200)
+        && isStringBounded(data.description, 0, 2000)
+        && isStringBounded(data.category, 1, 80)
+        && isStringListBounded(data.publishingLinks, 10)
+        && isStringBounded(data.creatorName, 1, 120)
+        && isStringBounded(data.originalFileUrl, 0, 500)
+        && isStringBounded(data.thumbnailUrl, 0, 150000)
+        && isStringBounded(data.sha256Hash, 64, 66)
+        && data.durationSec is number
+        && isStringBounded(data.resolution, 1, 32)
+        && data.fileSizeBytes is number
+        && data.registrationStatus in ['Protected', 'Processing', 'Draft']
+        && data.monitoringEnabled is bool
+        && data.isDemo is bool
+        && isMapListBounded(data.perceptualHashes, 32)
+        && isNumberListBounded(data.audioFingerprint, 32)
+        && isNumberListBounded(data.frameTimestamps, 32)
+        && isValidEmbeddedBlockchain(data.blockchainRecord)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockchainRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'videoId', 'videoTitle', 'creatorName', 'registrationId',
+          'contentHash', 'walletAddress', 'contractAddress', 'transactionHash',
+          'blockNumber', 'network', 'status', 'isDemo', 'registeredAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'videoId', 'videoTitle', 'creatorName', 'registrationId',
+          'contentHash', 'walletAddress', 'contractAddress', 'transactionHash',
+          'blockNumber', 'network', 'status', 'isDemo', 'registeredAt', 'createdAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidId(data.videoId)
+        && isStringBounded(data.videoTitle, 1, 200)
+        && isStringBounded(data.creatorName, 1, 120)
+        && isStringBounded(data.registrationId, 1, 64)
+        && isStringBounded(data.contentHash, 1, 66)
+        && isStringBounded(data.walletAddress, 0, 64)
+        && isStringBounded(data.contractAddress, 0, 64)
+        && isStringBounded(data.transactionHash, 1, 66)
+        && data.blockNumber is number
+        && isStringBounded(data.network, 1, 80)
+        && data.status in ['Confirmed', 'Pending', 'Simulated (Demo)']
+        && data.isDemo is bool
+        && isStringBounded(data.registeredAt, 1, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll([
+          'ownerId', 'videoId', 'videoTitle', 'originalThumbnailUrl',
+          'suspectedThumbnailUrl', 'suspectedTitle', 'suspectedUploader',
+          'suspectedUrl', 'platform', 'visualSimilarity', 'audioSimilarity',
+          'matchingFrameCount', 'totalFramesCompared',
+          'similarityClassification', 'matchedSegments', 'detectedModifications',
+          'detectionStatus', 'aiAnalysisSummary', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'videoId', 'videoTitle', 'originalThumbnailUrl',
+          'suspectedThumbnailUrl', 'suspectedTitle', 'suspectedUploader',
+          'suspectedUrl', 'platform', 'visualSimilarity', 'audioSimilarity',
+          'matchingFrameCount', 'totalFramesCompared',
+          'similarityClassification', 'matchedSegments', 'detectedModifications',
+          'detectionStatus', 'aiAnalysisSummary', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidId(data.videoId)
+        && isStringBounded(data.videoTitle, 1, 200)
+        && isStringBounded(data.originalThumbnailUrl, 0, 150000)
+        && isStringBounded(data.suspectedThumbnailUrl, 0, 150000)
+        && isStringBounded(data.suspectedTitle, 1, 200)
+        && isStringBounded(data.suspectedUploader, 1, 160)
+        && isStringBounded(data.suspectedUrl, 1, 500)
+        && data.platform in ['YouTube', 'Instagram', 'Facebook', 'TikTok', 'Public Web', 'Local Comparison']
+        && data.visualSimilarity is number
+        && data.audioSimilarity is number
+        && data.matchingFrameCount is number
+        && data.totalFramesCompared is number
+        && data.similarityClassification in ['High similarity', 'Medium similarity', 'Low similarity']
+        && isMapListBounded(data.matchedSegments, 32)
+        && isStringListBounded(data.detectedModifications, 16)
+        && data.detectionStatus in ['Needs Review', 'Reviewed', 'Confirmed Match', 'Dismissed']
+        && isStringBounded(data.aiAnalysisSummary, 0, 4000)
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMonitoringJob(data) {
+      return data.keys().hasAll([
+          'ownerId', 'videoId', 'videoTitle', 'platform', 'mode',
+          'intervalHours', 'status', 'lastScan', 'nextScan',
+          'candidatesChecked', 'matchesFound', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'videoId', 'videoTitle', 'platform', 'mode',
+          'intervalHours', 'status', 'lastScan', 'nextScan',
+          'candidatesChecked', 'matchesFound', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidId(data.videoId)
+        && isStringBounded(data.videoTitle, 1, 200)
+        && data.platform in ['YouTube', 'Instagram', 'Facebook', 'TikTok', 'Public Web']
+        && data.mode in ['Manual Scan', 'Continuous Monitoring']
+        && data.intervalHours is number
+        && data.status in ['Active', 'Scanning', 'Match Found', 'No Match', 'Paused', 'Requires API Access']
+        && isStringBounded(data.lastScan, 1, 64)
+        && isStringBounded(data.nextScan, 1, 64)
+        && data.candidatesChecked is number
+        && data.matchesFound is number
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformScan(data) {
+      return data.keys().hasAll([
+          'ownerId', 'videoId', 'platform', 'scanStatus',
+          'videosDiscovered', 'fingerprintsCompared', 'isDemo', 'scannedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'videoId', 'platform', 'scanStatus',
+          'videosDiscovered', 'fingerprintsCompared', 'isDemo', 'scannedAt', 'createdAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidId(data.videoId)
+        && isStringBounded(data.platform, 1, 120)
+        && isStringBounded(data.scanStatus, 1, 120)
+        && data.videosDiscovered is number
+        && data.fingerprintsCompared is number
+        && data.isDemo is bool
+        && isStringBounded(data.scannedAt, 1, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'ownerId', 'matchId', 'videoId', 'videoTitle', 'creatorName',
+          'originalSha256', 'registrationId', 'transactionHash',
+          'suspectedUrl', 'suspectedUploader', 'platform',
+          'visualSimilarity', 'audioSimilarity', 'detectedModifications',
+          'matchedSegments', 'reportUrl', 'isDemo', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'matchId', 'videoId', 'videoTitle', 'creatorName',
+          'originalSha256', 'registrationId', 'transactionHash',
+          'suspectedUrl', 'suspectedUploader', 'platform',
+          'visualSimilarity', 'audioSimilarity', 'detectedModifications',
+          'matchedSegments', 'reportUrl', 'isDemo', 'createdAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidId(data.matchId)
+        && isValidId(data.videoId)
+        && isStringBounded(data.videoTitle, 1, 200)
+        && isStringBounded(data.creatorName, 1, 120)
+        && isStringBounded(data.originalSha256, 64, 66)
+        && isStringBounded(data.registrationId, 1, 64)
+        && isStringBounded(data.transactionHash, 1, 66)
+        && isStringBounded(data.suspectedUrl, 1, 500)
+        && isStringBounded(data.suspectedUploader, 1, 160)
+        && isStringBounded(data.platform, 1, 80)
+        && data.visualSimilarity is number
+        && data.audioSimilarity is number
+        && isStringListBounded(data.detectedModifications, 16)
+        && isMapListBounded(data.matchedSegments, 32)
+        && isStringBounded(data.reportUrl, 1, 500)
+        && data.isDemo is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'message', 'type',
+          'relatedPage', 'relatedId', 'isRead', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'message', 'type',
+          'relatedPage', 'relatedId', 'isRead', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isStringBounded(data.title, 1, 200)
+        && isStringBounded(data.message, 1, 1000)
+        && data.type in ['registration', 'blockchain', 'scan', 'match', 'monitoring', 'api']
+        && isStringBounded(data.relatedPage, 0, 40)
+        && isStringBounded(data.relatedId, 0, 128)
+        && data.isRead is bool
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Creator User Document (PII strictly isolated to owner UID)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'initials', 'walletAddress', 'connectedPlatforms', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /videos/{videoId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(videoId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(videoId)
+          && hasParentUser(userId)
+          && isValidVideo(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(videoId)
+          && hasParentUser(userId)
+          && isValidVideo(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256Hash == existing().sha256Hash
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['monitoringEnabled', 'registrationStatus', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(videoId) && hasParentUser(userId);
+      }
+
+      match /blockchainRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(recordId)
+          && hasParentUser(userId)
+          && isValidBlockchainRecord(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/videos/$(incoming().videoId));
+        allow update, delete: if false;
+      }
+
+      match /matches/{matchId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(matchId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(matchId)
+          && hasParentUser(userId)
+          && isValidMatch(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/videos/$(incoming().videoId));
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(matchId)
+          && hasParentUser(userId)
+          && isValidMatch(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().videoId == existing().videoId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().detectionStatus != 'Confirmed Match'
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['detectionStatus', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['aiAnalysisSummary', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['detectionStatus', 'aiAnalysisSummary', 'updatedAt'])
+          );
+        allow delete: if false;
+      }
+
+      match /monitoringJobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(jobId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(jobId)
+          && hasParentUser(userId)
+          && isValidMonitoringJob(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/videos/$(incoming().videoId));
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(jobId)
+          && hasParentUser(userId)
+          && isValidMonitoringJob(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().videoId == existing().videoId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['lastScan', 'nextScan', 'candidatesChecked', 'matchesFound', 'status', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(jobId) && hasParentUser(userId);
+      }
+
+      match /platformScans/{scanId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(scanId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(scanId)
+          && hasParentUser(userId)
+          && isValidPlatformScan(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/videos/$(incoming().videoId));
+        allow update, delete: if false;
+      }
+
+      match /reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(reportId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(reportId)
+          && hasParentUser(userId)
+          && isValidReport(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/videos/$(incoming().videoId))
+          && exists(/databases/$(database)/documents/users/$(userId)/matches/$(incoming().matchId));
+        allow update, delete: if false;
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(notificationId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && hasParentUser(userId)
+          && isValidNotification(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && hasParentUser(userId)
+          && isValidNotification(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(notificationId) && hasParentUser(userId);
+      }
+    }
+  }
+}

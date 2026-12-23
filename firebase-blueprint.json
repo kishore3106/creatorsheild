@@ -1,0 +1,222 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Creator User Profile",
+      "description": "Authenticated creator profile and wallet/platform preferences stored under their own UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "initials": { "type": "string", "minLength": 1, "maxLength": 6 },
+        "avatarColor": { "type": "string", "maxLength": 20 },
+        "walletAddress": { "type": "string", "maxLength": 64 },
+        "connectedPlatforms": { "type": "array", "description": "Connected social handles/platforms (max 10)." },
+        "seeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "username", "initials", "avatarColor", "walletAddress", "connectedPlatforms", "seeded", "createdAt", "updatedAt"]
+    },
+    "ProtectedVideo": {
+      "title": "Protected Video Registration",
+      "description": "Original creator video metadata, SHA-256 hash, perceptual fingerprints, and Polygon proof reference.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "registrationId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "publishingLinks": { "type": "array" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "originalFileUrl": { "type": "string", "maxLength": 500 },
+        "thumbnailUrl": { "type": "string", "maxLength": 150000 },
+        "sha256Hash": { "type": "string", "minLength": 64, "maxLength": 66 },
+        "durationSec": { "type": "number" },
+        "resolution": { "type": "string", "maxLength": 32 },
+        "fileSizeBytes": { "type": "number" },
+        "registrationStatus": { "type": "string", "enum": ["Protected", "Processing", "Draft"] },
+        "monitoringEnabled": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "perceptualHashes": { "type": "array" },
+        "audioFingerprint": { "type": "array" },
+        "frameTimestamps": { "type": "array" },
+        "blockchainRecord": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "registrationId", "title", "description", "category", "publishingLinks", "creatorName", "originalFileUrl", "thumbnailUrl", "sha256Hash", "durationSec", "resolution", "fileSizeBytes", "registrationStatus", "monitoringEnabled", "isDemo", "perceptualHashes", "audioFingerprint", "frameTimestamps", "blockchainRecord", "createdAt", "updatedAt"]
+    },
+    "BlockchainRecord": {
+      "title": "Blockchain Registration Proof",
+      "description": "Immutable Polygon Amoy transaction proof record associated with a protected video.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoTitle": { "type": "string", "maxLength": 200 },
+        "creatorName": { "type": "string", "maxLength": 120 },
+        "registrationId": { "type": "string", "maxLength": 64 },
+        "contentHash": { "type": "string", "maxLength": 66 },
+        "walletAddress": { "type": "string", "maxLength": 64 },
+        "contractAddress": { "type": "string", "maxLength": 64 },
+        "transactionHash": { "type": "string", "maxLength": 66 },
+        "blockNumber": { "type": "number" },
+        "network": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Confirmed", "Pending", "Simulated (Demo)"] },
+        "isDemo": { "type": "boolean" },
+        "registeredAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "videoId", "videoTitle", "creatorName", "registrationId", "contentHash", "walletAddress", "contractAddress", "transactionHash", "blockNumber", "network", "status", "isDemo", "registeredAt", "createdAt"]
+    },
+    "CopyrightMatch": {
+      "title": "Copyright Similarity Match",
+      "description": "Detected potential copyright infringement match with perceptual visual and audio scores.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoTitle": { "type": "string", "maxLength": 200 },
+        "originalThumbnailUrl": { "type": "string", "maxLength": 150000 },
+        "suspectedThumbnailUrl": { "type": "string", "maxLength": 150000 },
+        "suspectedTitle": { "type": "string", "maxLength": 200 },
+        "suspectedUploader": { "type": "string", "maxLength": 160 },
+        "suspectedUrl": { "type": "string", "maxLength": 500 },
+        "platform": { "type": "string", "enum": ["YouTube", "Instagram", "Facebook", "TikTok", "Public Web", "Local Comparison"] },
+        "visualSimilarity": { "type": "number" },
+        "audioSimilarity": { "type": "number" },
+        "matchingFrameCount": { "type": "number" },
+        "totalFramesCompared": { "type": "number" },
+        "similarityClassification": { "type": "string", "enum": ["High similarity", "Medium similarity", "Low similarity"] },
+        "matchedSegments": { "type": "array" },
+        "detectedModifications": { "type": "array" },
+        "detectionStatus": { "type": "string", "enum": ["Needs Review", "Reviewed", "Confirmed Match", "Dismissed"] },
+        "aiAnalysisSummary": { "type": "string", "maxLength": 4000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "videoId", "videoTitle", "originalThumbnailUrl", "suspectedThumbnailUrl", "suspectedTitle", "suspectedUploader", "suspectedUrl", "platform", "visualSimilarity", "audioSimilarity", "matchingFrameCount", "totalFramesCompared", "similarityClassification", "matchedSegments", "detectedModifications", "detectionStatus", "aiAnalysisSummary", "isDemo", "createdAt", "updatedAt"]
+    },
+    "MonitoringJob": {
+      "title": "Monitoring Job",
+      "description": "Recurring or manual platform scanning schedule for a registered video.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoTitle": { "type": "string", "maxLength": 200 },
+        "platform": { "type": "string", "enum": ["YouTube", "Instagram", "Facebook", "TikTok", "Public Web"] },
+        "mode": { "type": "string", "enum": ["Manual Scan", "Continuous Monitoring"] },
+        "intervalHours": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Scanning", "Match Found", "No Match", "Paused", "Requires API Access"] },
+        "lastScan": { "type": "string", "maxLength": 64 },
+        "nextScan": { "type": "string", "maxLength": 64 },
+        "candidatesChecked": { "type": "number" },
+        "matchesFound": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "videoId", "videoTitle", "platform", "mode", "intervalHours", "status", "lastScan", "nextScan", "candidatesChecked", "matchesFound", "isDemo", "createdAt", "updatedAt"]
+    },
+    "PlatformScan": {
+      "title": "Platform Scan Log",
+      "description": "Historical scan execution record per platform and video.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "maxLength": 120 },
+        "scanStatus": { "type": "string", "maxLength": 120 },
+        "videosDiscovered": { "type": "number" },
+        "fingerprintsCompared": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "scannedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "videoId", "platform", "scanStatus", "videosDiscovered", "fingerprintsCompared", "isDemo", "scannedAt", "createdAt"]
+    },
+    "EvidenceReport": {
+      "title": "Evidence Report",
+      "description": "Immutable forensic evidence snapshot linking a protected video, blockchain proof, and suspected match.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoTitle": { "type": "string", "maxLength": 200 },
+        "creatorName": { "type": "string", "maxLength": 120 },
+        "originalSha256": { "type": "string", "maxLength": 66 },
+        "registrationId": { "type": "string", "maxLength": 64 },
+        "transactionHash": { "type": "string", "maxLength": 66 },
+        "suspectedUrl": { "type": "string", "maxLength": 500 },
+        "suspectedUploader": { "type": "string", "maxLength": 160 },
+        "platform": { "type": "string", "maxLength": 80 },
+        "visualSimilarity": { "type": "number" },
+        "audioSimilarity": { "type": "number" },
+        "detectedModifications": { "type": "array" },
+        "matchedSegments": { "type": "array" },
+        "reportUrl": { "type": "string", "maxLength": 500 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "matchId", "videoId", "videoTitle", "creatorName", "originalSha256", "registrationId", "transactionHash", "suspectedUrl", "suspectedUploader", "platform", "visualSimilarity", "audioSimilarity", "detectedModifications", "matchedSegments", "reportUrl", "isDemo", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "Creator Notification",
+      "description": "Alert notification for content registration, blockchain proof, scan results, or matches.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "type": { "type": "string", "enum": ["registration", "blockchain", "scan", "match", "monitoring", "api"] },
+        "relatedPage": { "type": "string", "maxLength": 40 },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "message", "type", "relatedPage", "relatedId", "isRead", "isDemo", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated creator profile document strictly accessible only by owner UID."
+    },
+    "/users/{userId}/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/ProtectedVideo" },
+      "description": "Protected original videos and fingerprint/blockchain metadata owned by the creator."
+    },
+    "/users/{userId}/blockchainRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/BlockchainRecord" },
+      "description": "Polygon Amoy blockchain registration proofs owned by the creator."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/CopyrightMatch" },
+      "description": "Detected similarity match records owned by the creator."
+    },
+    "/users/{userId}/monitoringJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/MonitoringJob" },
+      "description": "Automated and manual platform monitoring schedules owned by the creator."
+    },
+    "/users/{userId}/platformScans/{scanId}": {
+      "schema": { "$ref": "#/entities/PlatformScan" },
+      "description": "Platform discovery and local scan execution logs owned by the creator."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/EvidenceReport" },
+      "description": "Generated forensic copyright evidence reports owned by the creator."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Creator notifications owned by the creator."
+    }
+  }
+}
